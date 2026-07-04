@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drone Jamming Controller</title>
+
+    <!-- CodeMirror CSS -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css"
+    />
+
+    <style>
+      :root {
+        --bg-main: #1e1e2f;
+        --bg-panel: #2a2a40;
+        --bg-board: #151522;
+        --accent-red: #ff4757;
+        --accent-green: #2ed573;
+        --accent-blue: #1e90ff;
+        --accent-orange: #ffa502;
+        --text-main: #f1f2f6;
+        --text-muted: #a4b0be;
+        --border-color: #3742fa;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: var(--bg-main);
+        color: var(--text-main);
+        height: 100vh;
+        display: flex;
+        padding: 20px;
+        gap: 20px;
+      }
+
+      .panel {
+        background: var(--bg-panel);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+      }
+
+      .left-panel {
+        flex: 1;
+        max-width: 50%;
+        gap: 15px;
+      }
+      .right-panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      h2 {
+        font-size: 1.2rem;
+        margin-bottom: 5px;
+        color: var(--accent-blue);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+
+      .rules-box {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 15px;
+        border-left: 4px solid var(--accent-orange);
+        border-radius: 4px;
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+
+      .editor-container {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        border: 1px solid #3b3b58;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      /* CodeMirror Overrides */
+      .CodeMirror {
+        height: 100%;
+        font-family: "Courier New", monospace;
+        font-size: 14px;
+      }
+
+      /* Error Console */
+      #error-console {
+        display: none;
+        background: rgba(255, 71, 87, 0.1);
+        border-left: 4px solid var(--accent-red);
+        color: #ff6b81;
+        padding: 10px 15px;
+        font-family: monospace;
+        font-size: 13px;
+        margin-top: 10px;
+        border-radius: 4px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      input[type="text"],
+      select,
+      button {
+        background: var(--border-color);
+        color: white;
+        border: none;
+        padding: 10px;
+        font-size: 0.9rem;
+        border-radius: 6px;
+        font-weight: bold;
+      }
+      input[type="text"],
+      select {
+        background: #1e1e2f;
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+        flex: 1;
+        min-width: 110px;
+      }
+      button {
+        cursor: pointer;
+        transition: background 0.2s;
+        flex: 1;
+      }
+      button:hover {
+        background: #5352ed;
+      }
+      button.compile-btn {
+        background: var(--accent-green);
+        flex: 1;
+        min-width: 150px;
+      }
+      button.compile-btn:hover {
+        background: #26b361;
+      }
+
+      .simulation-container {
+        flex: 1;
+        display: flex;
+        gap: 20px;
+      }
+
+      #game-board {
+        flex: 1;
+        background: var(--bg-board);
+        position: relative;
+        border: 2px solid #3b3b58;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .threshold {
+        position: absolute;
+        top: 30%;
+        width: 100%;
+        border-top: 2px dashed var(--accent-red);
+        opacity: 0.5;
+      }
+
+      .threshold-label {
+        position: absolute;
+        right: 10px;
+        top: -20px;
+        color: var(--accent-red);
+        font-size: 0.75rem;
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
+
+      #target {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60px;
+        height: 60px;
+        background: rgba(46, 213, 115, 0.2);
+        border: 2px solid var(--accent-green);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        color: var(--accent-green);
+        z-index: 10;
+      }
+
+      #drone {
+        position: absolute;
+        top: 0%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 60px;
+        transition:
+          top 0.1s linear,
+          left 0.1s linear;
+        filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+        z-index: 20;
+      }
+      .drone-switching {
+        filter: drop-shadow(0 0 8px var(--accent-orange));
+        opacity: 0.7;
+      }
+
+      .stats-sidebar {
+        width: 250px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        overflow-y: auto;
+      }
+
+      .stat-box {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 15px;
+        border-radius: 8px;
+        border: 1px solid #3b3b58;
+      }
+      .stat-box .label {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 5px;
+      }
+      .stat-box .value {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: var(--text-main);
+      }
+      .stat-box .value.highlight {
+        color: var(--accent-green);
+      }
+
+      .telemetry {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        line-height: 1.6;
+      }
+      .telemetry span {
+        color: var(--text-main);
+        font-weight: bold;
+      }
+
+      .high-scores {
+        font-size: 0.85rem;
+      }
+      .score-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+        border-bottom: 1px solid #3b3b58;
+        padding-bottom: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="panel left-panel">
+      <h2>Algorithm Editor</h2>
+
+      <div class="rules-box">
+        <b>API Parameters:</b><br />
+        • <code>measureRSSI(freq)</code> (Takes 0.1s)<br />
+        • <code>jammer</code> object: <code>.set(freq)</code>,
+        <code>.turnOn()</code>, <code>.turnOff()</code><br />
+        • <code>scan()</code> (Takes 3s)<br />
+        • <code>channels</code> (Array of valid frequencies)
+      </div>
+
+      <div class="editor-container">
+        <textarea id="code-input"></textarea>
+      </div>
+
+      <div id="error-console"></div>
+
+      <div class="controls">
+        <input
+          type="text"
+          id="username"
+          placeholder="Enter Username"
+          value="Player1"
+        />
+        <select id="jump-mode">
+          <option value="proximity">Proximity Jump</option>
+          <option value="random">Random Jump</option>
+        </select>
+        <select id="difficulty">
+          <option value="easy">Easy (30s)</option>
+          <option value="medium">Medium (1m)</option>
+          <option value="hard">Hard (2m)</option>
+        </select>
+        <button id="start-btn" class="compile-btn">Initiate Defense</button>
+      </div>
+    </div>
+
+    <div class="panel right-panel">
+      <h2>Visual Simulation</h2>
+
+      <div class="simulation-container">
+        <div id="game-board">
+          <div class="threshold">
+            <span class="threshold-label">JAMMING RANGE</span>
+          </div>
+          <img id="drone" src="drone.png" alt="Drone Target" />
+          <div id="target">BASE</div>
+        </div>
+
+        <div class="stats-sidebar">
+          <div class="stat-box">
+            <div class="label">Drone Battery</div>
+            <div class="value"><span id="time-left">100% (30.0s)</span></div>
+          </div>
+
+          <div class="stat-box">
+            <div class="label">Jamming Efficiency</div>
+            <div class="value highlight"><span id="success-rate">0</span>%</div>
+          </div>
+
+          <div class="stat-box telemetry">
+            <div class="label">Active Telemetry</div>
+            <div>Target Freq: <span id="debug-drone">N/A</span></div>
+            <div>Target State: <span id="debug-state">Active</span></div>
+            <hr style="border-color: #3b3b58; margin: 8px 0" />
+            <div>
+              Jammer Freq:
+              <span id="debug-jammer" style="color: var(--accent-red)"
+                >Off</span
+              >
+            </div>
+            <div>Jammer Status: <span id="debug-jammer-status">Off</span></div>
+          </div>
+
+          <div class="stat-box high-scores">
+            <div class="label">Leaderboard</div>
+            <div id="leaderboard-content"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CodeMirror JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+    <!-- Compiled TS payload -->
+    <script src="app.js"></script>
+  </body>
+</html>
